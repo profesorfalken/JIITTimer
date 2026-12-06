@@ -15,8 +15,10 @@ It is built with Kotlin and Jetpack Compose and works without an account, an int
 - Create, rename, delete and switch reusable workout programs.
 - Configure prepare time, work time, rest time, rounds and cool down.
 - Rest between rounds, using the actual elapsed time for accurate countdowns.
+- Collapse any timing section — prepare, work, rest, rounds or cool down — when you do not need it, and expand it with one tap.
 - Pause, resume, skip an interval, stop or repeat a workout.
-- Sound cues with audio focus and distinct vibration patterns for work, rest and finish.
+- Soft chime-style sound cues with audio focus and distinct vibration patterns for work, rest and finish.
+- Test sound and vibration from the settings dialog.
 - Persistent notification with Pause, Resume, Skip and Stop actions.
 - Keeps running when the screen is off or the app is in the background.
 - Light and dark Material 3 themes, responsive layouts and English/Spanish UI.

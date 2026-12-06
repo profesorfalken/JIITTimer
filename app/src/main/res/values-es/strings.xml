@@ -28,6 +28,9 @@
 
     <string name="settings">Ajustes</string>
     <string name="settings_description">Avisos durante el entrenamiento</string>
+    <string name="test_cue">Probar sonido y vibración</string>
+    <string name="expand_section">Desplegar %1$s</string>
+    <string name="collapse_section">Plegar %1$s</string>
     <string name="sound">Sonido</string>
     <string name="vibration">Vibración</string>
     <string name="close">Cerrar</string>

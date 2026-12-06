@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
@@ -220,6 +222,7 @@ fun JiitTimerAppScreen(viewModel: MainViewModel = viewModel()) {
             settings = state.settings,
             onSoundChange = viewModel::setSoundEnabled,
             onVibrationChange = viewModel::setVibrationEnabled,
+            onPreviewCue = viewModel::previewCue,
             onDismiss = { showSettingsDialog = false },
         )
     }
@@ -247,6 +250,18 @@ private fun SetupScreen(
     onStart: () -> Unit,
 ) {
     val program = state.selectedProgram ?: return
+
+    var prepareExpanded by rememberSaveable(program.id) {
+        mutableStateOf(program.prepareSeconds > 0)
+    }
+    var workExpanded by rememberSaveable(program.id) { mutableStateOf(true) }
+    var restExpanded by rememberSaveable(program.id) {
+        mutableStateOf(program.restSeconds > 0)
+    }
+    var cyclesExpanded by rememberSaveable(program.id) { mutableStateOf(true) }
+    var cooldownExpanded by rememberSaveable(program.id) {
+        mutableStateOf(program.cooldownSeconds > 0)
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wide = maxWidth >= 700.dp
@@ -283,6 +298,8 @@ private fun SetupScreen(
                         minimum = WorkoutProgram.MIN_PREPARE,
                         maximum = WorkoutProgram.MAX_PREPARE,
                         accent = MaterialTheme.colorScheme.tertiary,
+                        expanded = prepareExpanded,
+                        onToggle = { prepareExpanded = !prepareExpanded },
                         onDecrease = { onAdjust(ProgramField.Prepare, -1) },
                         onIncrease = { onAdjust(ProgramField.Prepare, 1) },
                     )
@@ -292,6 +309,8 @@ private fun SetupScreen(
                         minimum = WorkoutProgram.MIN_WORK,
                         maximum = WorkoutProgram.MAX_WORK,
                         accent = MaterialTheme.colorScheme.primary,
+                        expanded = workExpanded,
+                        onToggle = { workExpanded = !workExpanded },
                         onDecrease = { onAdjust(ProgramField.Work, -1) },
                         onIncrease = { onAdjust(ProgramField.Work, 1) },
                     )
@@ -301,6 +320,8 @@ private fun SetupScreen(
                         minimum = WorkoutProgram.MIN_REST,
                         maximum = WorkoutProgram.MAX_REST,
                         accent = MaterialTheme.colorScheme.secondary,
+                        expanded = restExpanded,
+                        onToggle = { restExpanded = !restExpanded },
                         onDecrease = { onAdjust(ProgramField.Rest, -1) },
                         onIncrease = { onAdjust(ProgramField.Rest, 1) },
                     )
@@ -314,6 +335,8 @@ private fun SetupScreen(
                 ) {
                     CycleStepperCard(
                         cycles = program.cycles,
+                        expanded = cyclesExpanded,
+                        onToggle = { cyclesExpanded = !cyclesExpanded },
                         onDecrease = { onAdjust(ProgramField.Cycles, -1) },
                         onIncrease = { onAdjust(ProgramField.Cycles, 1) },
                     )
@@ -323,6 +346,8 @@ private fun SetupScreen(
                         minimum = WorkoutProgram.MIN_COOLDOWN,
                         maximum = WorkoutProgram.MAX_COOLDOWN,
                         accent = MaterialTheme.colorScheme.secondary,
+                        expanded = cooldownExpanded,
+                        onToggle = { cooldownExpanded = !cooldownExpanded },
                         onDecrease = { onAdjust(ProgramField.Cooldown, -1) },
                         onIncrease = { onAdjust(ProgramField.Cooldown, 1) },
                     )
@@ -567,45 +592,82 @@ private fun TimeStepperCard(
     minimum: Int,
     maximum: Int,
     accent: Color,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
 ) {
+    val toggleDescription = stringResource(
+        if (expanded) R.string.collapse_section else R.string.expand_section,
+        label,
+    )
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = accent.copy(alpha = 0.14f)),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = label.uppercase(),
-                style = MaterialTheme.typography.labelLarge,
-                color = accent,
-            )
-            Spacer(Modifier.height(4.dp))
+        Column(
+            modifier = Modifier.padding(
+                start = 16.dp,
+                top = if (expanded) 16.dp else 10.dp,
+                end = 12.dp,
+                bottom = if (expanded) 16.dp else 10.dp,
+            ),
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = TimeFormat.clock(seconds.toLong()),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
+                    text = label.uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StepperButton(
-                        isIncrease = false,
-                        enabled = seconds > minimum,
-                        label = label,
-                        accent = accent,
-                        onClick = onDecrease,
+                if (!expanded) {
+                    Text(
+                        text = TimeFormat.clock(seconds.toLong()),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                     )
-                    StepperButton(
-                        isIncrease = true,
-                        enabled = seconds < maximum,
-                        label = label,
-                        accent = accent,
-                        onClick = onIncrease,
+                    Spacer(Modifier.width(8.dp))
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = toggleDescription,
+                    tint = accent,
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = TimeFormat.clock(seconds.toLong()),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StepperButton(
+                            isIncrease = false,
+                            enabled = seconds > minimum,
+                            label = label,
+                            accent = accent,
+                            onClick = onDecrease,
+                        )
+                        StepperButton(
+                            isIncrease = true,
+                            enabled = seconds < maximum,
+                            label = label,
+                            accent = accent,
+                            onClick = onIncrease,
+                        )
+                    }
                 }
             }
         }
@@ -615,47 +677,86 @@ private fun TimeStepperCard(
 @Composable
 private fun CycleStepperCard(
     cycles: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(R.string.cycles)
+    val toggleDescription = stringResource(
+        if (expanded) R.string.collapse_section else R.string.expand_section,
+        label,
+    )
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            containerColor = colors.primaryContainer.copy(alpha = 0.55f),
         ),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.cycles).uppercase(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            Spacer(Modifier.height(4.dp))
+        Column(
+            modifier = Modifier.padding(
+                start = 16.dp,
+                top = if (expanded) 16.dp else 10.dp,
+                end = 12.dp,
+                bottom = if (expanded) 16.dp else 10.dp,
+            ),
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = cycles.toString(),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
+                    text = label.uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.onPrimaryContainer,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StepperButton(
-                        isIncrease = false,
-                        enabled = cycles > WorkoutProgram.MIN_CYCLES,
-                        label = stringResource(R.string.cycles),
-                        accent = MaterialTheme.colorScheme.primary,
-                        onClick = onDecrease,
+                if (!expanded) {
+                    Text(
+                        text = cycles.toString(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                     )
-                    StepperButton(
-                        isIncrease = true,
-                        enabled = cycles < WorkoutProgram.MAX_CYCLES,
-                        label = stringResource(R.string.cycles),
-                        accent = MaterialTheme.colorScheme.primary,
-                        onClick = onIncrease,
+                    Spacer(Modifier.width(8.dp))
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = toggleDescription,
+                    tint = colors.primary,
+                )
+            }
+            if (expanded) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = cycles.toString(),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StepperButton(
+                            isIncrease = false,
+                            enabled = cycles > WorkoutProgram.MIN_CYCLES,
+                            label = label,
+                            accent = colors.primary,
+                            onClick = onDecrease,
+                        )
+                        StepperButton(
+                            isIncrease = true,
+                            enabled = cycles < WorkoutProgram.MAX_CYCLES,
+                            label = label,
+                            accent = colors.primary,
+                            onClick = onIncrease,
+                        )
+                    }
                 }
             }
         }
@@ -1119,6 +1220,7 @@ private fun SettingsDialog(
     settings: UserSettings,
     onSoundChange: (Boolean) -> Unit,
     onVibrationChange: (Boolean) -> Unit,
+    onPreviewCue: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -1132,6 +1234,19 @@ private fun SettingsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = onPreviewCue,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.test_cue))
+                }
+                Spacer(Modifier.height(4.dp))
                 SettingRow(
                     icon = Icons.AutoMirrored.Filled.VolumeUp,
                     title = stringResource(R.string.sound),

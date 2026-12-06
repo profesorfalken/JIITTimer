@@ -103,6 +103,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.updateSettings(uiState.value.settings.copy(vibrationEnabled = enabled))
     }
 
+    fun previewCue() {
+        container.cuePlayer.preview()
+    }
+
     fun startWorkout() {
         val program = uiState.value.selectedProgram ?: return
         if (uiState.value.timer.isActive) return

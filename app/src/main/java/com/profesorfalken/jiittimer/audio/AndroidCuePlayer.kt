@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.os.VibrationAttributes
 import com.profesorfalken.jiittimer.R
 import com.profesorfalken.jiittimer.timer.IntervalType
 import com.profesorfalken.jiittimer.timer.WorkoutCuePlayer
@@ -26,8 +27,8 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     private val attributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
         .build()
 
     private val soundPool = SoundPool.Builder()
@@ -89,6 +90,11 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
         play(finishSound, longArrayOf(0, 100, 80, 100, 80, 250))
     }
 
+    /** Plays the work cue and its vibration pattern so the user can test both. */
+    fun preview() {
+        play(workSound, longArrayOf(0, 80, 60, 80, 60, 160))
+    }
+
     fun release() {
         handler.removeCallbacks(abandonFocus)
         abandonAudioFocus()
@@ -100,7 +106,7 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
 
         if (soundEnabled) {
             requestAudioFocus()
-            soundPool.play(soundId, 1f, 1f, 1, 0, 1f)
+            soundPool.play(soundId, 0.9f, 0.9f, 1, 0, 1f)
             handler.removeCallbacks(abandonFocus)
             handler.postDelayed(abandonFocus, FOCUS_HOLD_MS)
         }
@@ -132,8 +138,15 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
     private fun vibrate(pattern: LongArray) {
         val vibrator = vibrator() ?: return
         if (!vibrator.hasVibrator()) return
+        if (pattern.size < 2) return
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        // Cancel any previous waveform so a long cue cannot swallow the next one.
+        vibrator.cancel()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val attributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA)
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1), attributes)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
         } else {
             @Suppress("DEPRECATION")
@@ -141,13 +154,15 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
         }
     }
 
-    private fun vibrator(): Vibrator? =
+    private fun vibrator(): Vibrator? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            appContext.getSystemService(VibratorManager::class.java)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            appContext.getSystemService(VibratorManager::class.java)
+                ?.defaultVibrator
+                ?.let { return it }
         }
+        @Suppress("DEPRECATION")
+        return appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+    }
 
     private companion object {
         const val FOCUS_HOLD_MS = 1_500L

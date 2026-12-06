@@ -29,6 +29,9 @@ Create, rename and reuse programs with your own work, rest, rounds, prepare and 
 • Accurate interval timer
 A drift-free timer based on elapsed real time keeps your workout on schedule, even if the app is busy or the screen is off.
 
+• Compact configuration
+Collapse the timing sections you do not need, and expand them with one tap.
+
 • Pause, resume and skip
 Pause at any time, resume exactly where you stopped, or skip to the next interval.
 
@@ -36,7 +39,7 @@ Pause at any time, resume exactly where you stopped, or skip to the next interva
 A persistent notification keeps the timer running while you use other apps or turn off the screen, with Pause, Resume, Skip and Stop controls.
 
 • Sound and vibration cues
-Clear audio cues for work, rest and the 3-2-1 countdown, with optional vibration. You can turn either one off in Settings.
+Soft chime cues for work, rest and the 3-2-1 countdown, with optional vibration. Test both from Settings and turn either one off whenever you want.
 
 • Built for the gym
 A large countdown, current round, next interval and total remaining time are visible at a glance, in light or dark mode.
@@ -50,7 +53,7 @@ JIIT Timer does not use the internet, does not require an account and does not c
 JIIT Timer is an interval timer, not a medical device. Listen to your body and train within your limits.
 ```
 
-Character count: 1,382.
+Character count: 1,508.
 
 ## Category
 
