@@ -53,6 +53,7 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
         }
 
     private val abandonFocus = Runnable { abandonAudioFocus() }
+    private val previewCallbacks = mutableListOf<Runnable>()
 
     @Volatile
     private var soundEnabled: Boolean = true
@@ -75,7 +76,12 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
     }
 
     override fun onCountdown(seconds: Long) {
-        play(countSound, longArrayOf(0, 22))
+        val rate = when (seconds) {
+            3L -> 1.0f
+            2L -> 1.12f
+            else -> 1.25f
+        }
+        play(countSound, longArrayOf(0, 55), rate)
     }
 
     override fun onPaused() {
@@ -90,23 +96,42 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
         play(finishSound, longArrayOf(0, 100, 80, 100, 80, 250))
     }
 
-    /** Plays the work cue and its vibration pattern so the user can test both. */
+    override fun onStopped() {
+        play(restSound, longArrayOf(0, 45))
+    }
+
+    /** Plays a short sequence so the user can test every cue and its vibration. */
     fun preview() {
-        play(workSound, longArrayOf(0, 80, 60, 80, 60, 160))
+        previewCallbacks.forEach(handler::removeCallbacks)
+        previewCallbacks.clear()
+
+        onIntervalStarted(IntervalType.Prepare)
+        schedulePreview(400L) { onIntervalStarted(IntervalType.Work) }
+        schedulePreview(750L) { onIntervalStarted(IntervalType.Rest) }
+        schedulePreview(1_150L) { onCountdown(3) }
+        schedulePreview(1_450L) { onFinished() }
+    }
+
+    private fun schedulePreview(delayMs: Long, action: () -> Unit) {
+        val runnable = Runnable { action() }
+        previewCallbacks += runnable
+        handler.postDelayed(runnable, delayMs)
     }
 
     fun release() {
+        previewCallbacks.forEach(handler::removeCallbacks)
+        previewCallbacks.clear()
         handler.removeCallbacks(abandonFocus)
         abandonAudioFocus()
         soundPool.release()
     }
 
-    private fun play(soundId: Int, vibration: LongArray) {
+    private fun play(soundId: Int, vibration: LongArray, rate: Float = 1f) {
         if (!soundEnabled && !vibrationEnabled) return
 
         if (soundEnabled) {
             requestAudioFocus()
-            soundPool.play(soundId, 0.9f, 0.9f, 1, 0, 1f)
+            soundPool.play(soundId, 0.9f, 0.9f, 1, 0, rate)
             handler.removeCallbacks(abandonFocus)
             handler.postDelayed(abandonFocus, FOCUS_HOLD_MS)
         }
@@ -144,10 +169,16 @@ class AndroidCuePlayer(context: Context) : WorkoutCuePlayer {
         vibrator.cancel()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val attributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA)
+            val attributes = VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
             vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1), attributes)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
+            // Android 8-12L has no VibrationAttributes. The deprecated overload
+            // still carries the usage that OEMs use to decide whether to vibrate.
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .build()
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1), audioAttributes)
         } else {
             @Suppress("DEPRECATION")
             vibrator.vibrate(pattern, -1)

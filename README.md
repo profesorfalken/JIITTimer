@@ -28,7 +28,7 @@ It is built with Kotlin and Jetpack Compose and works without an account, an int
 
 The UI is a single Jetpack Compose screen driven by a ViewModel. Programs and settings are stored locally with DataStore. A pure Kotlin timer engine derives the current interval and remaining time from `SystemClock.elapsedRealtime()`, so delayed ticks do not make the workout drift. When a session starts, a foreground service keeps the process alive, shows the notification, holds a partial wake lock and sends notification actions back to the timer engine.
 
-The session lives in the application process rather than the Activity, so rotating the screen or leaving the UI does not reset the workout. The previous 2018 data format is migrated automatically on first launch.
+The session lives in the application process rather than the Activity, so rotating the screen or leaving the UI does not reset the workout. If Android kills the process, the active session is not restored. The previous 2018 data format is migrated automatically on first launch.
 
 ## Install
 

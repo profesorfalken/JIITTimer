@@ -7,7 +7,7 @@ Current app state:
 | Item | Value |
 |---|---|
 | Application ID | `com.profesorfalken.jiittimer` |
-| Version | `2.2.0` (`versionCode` 4) |
+| Version | `2.3.0` (`versionCode` 5) |
 | Target SDK | 36 |
 | Min SDK | 24 |
 | Format | Android App Bundle (`.aab`) |

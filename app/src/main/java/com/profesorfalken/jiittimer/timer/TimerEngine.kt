@@ -137,7 +137,9 @@ class TimerEngine(
         current.lastIntervalIndex = nextPosition.index
         current.lastCueSecond = initialCueSecond(nextPosition.interval.durationMs)
         _state.value = snapshot(current, now, nextPosition)
-        cuePlayer.onIntervalStarted(nextPosition.interval.type)
+        if (current.pausedAtMs == null) {
+            cuePlayer.onIntervalStarted(nextPosition.interval.type)
+        }
     }
 
     @Synchronized
@@ -174,7 +176,11 @@ class TimerEngine(
         }
 
         val remainingSeconds = TimeFormat.ceilingSeconds(position.intervalRemainingMs)
-        if (remainingSeconds in 1..3 && remainingSeconds < current.lastCueSecond) {
+        if (
+            position.intervalElapsedMs > 0L &&
+            remainingSeconds in 1..3 &&
+            remainingSeconds < current.lastCueSecond
+        ) {
             current.lastCueSecond = remainingSeconds
             cuePlayer.onCountdown(remainingSeconds)
         }
@@ -213,6 +219,7 @@ class TimerEngine(
 
         val lastIndex = current.intervals.lastIndex
         val lastInterval = current.intervals[lastIndex]
+        val completedDurationMs = (current.totalMs - current.skippedMs).coerceIn(0L, current.totalMs)
         _state.value = TimerState(
             status = TimerStatus.Finished,
             programId = current.program.id,
@@ -224,7 +231,8 @@ class TimerEngine(
             intervalDurationMs = lastInterval.durationMs,
             totalRemainingMs = 0L,
             totalDurationMs = current.totalMs,
-            elapsedMs = current.totalMs,
+            completedDurationMs = completedDurationMs,
+            elapsedMs = completedDurationMs,
         )
         cuePlayer.onFinished()
     }
@@ -261,10 +269,8 @@ class TimerEngine(
             .coerceAtLeast(0L)
     }
 
-    private fun initialCueSecond(durationMs: Long): Long {
-        val seconds = TimeFormat.ceilingSeconds(durationMs)
-        return if (durationMs <= 3000L) seconds + 1L else seconds
-    }
+    private fun initialCueSecond(durationMs: Long): Long =
+        TimeFormat.ceilingSeconds(durationMs)
 
     companion object {
         const val DEFAULT_TICK_MS = 100L

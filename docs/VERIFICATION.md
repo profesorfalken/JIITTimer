@@ -1,6 +1,6 @@
 # Modernization verification
 
-Date: November 11, 2026.
+Date: December 6, 2026.
 
 ## Environment
 
@@ -22,37 +22,38 @@ The toolchain was installed in user space under `.toolchain/` because the contai
 | Check | Command | Result |
 |---|---|---|
 | Debug build | `./gradlew assembleDebug` | ✅ |
-| Unit tests | `./gradlew testDebugUnitTest` | ✅ 34 tests, 0 failures |
+| Unit tests | `./gradlew testDebugUnitTest` | ✅ 35 tests, 0 failures |
 | Lint | `./gradlew lintDebug` | ✅ `No issues found` (0 errors, 0 warnings) |
-| Release + R8 | `./gradlew assembleRelease` | ✅ 1.8 MB APK |
-| Instrumented test compilation | `./gradlew assembleDebugAndroidTest` | ✅ |
-| Instrumented tests | `./gradlew connectedDebugAndroidTest` | ✅ 3/3 on API 28 emulator |
-| GitHub Actions | `master` and `modernize/kotlin-compose` | ✅ build, unit tests and lint |
+| Release + R8 | `./gradlew assembleRelease` | ✅ 1.9 MB APK |
+| Instrumented test compilation | `./gradlew assembleDebugAndroidTest` | ✅ 4 tests |
+| Instrumented tests | `./gradlew connectedDebugAndroidTest` | ✅ 4/4 on API 28 emulator |
+| GitHub Actions | `master` and `modernize/kotlin-compose` | ✅ build, unit tests, release R8, androidTest compilation and lint |
 
-Breakdown of the 34 unit tests:
+Breakdown of the 35 unit tests:
 
 - 6 for legacy migration, including corrupt rows, duplicates and extreme values.
 - 5 for the versioned JSON codec and recovery from invalid data.
 - 5 for workout program validation and total-time calculation.
 - 4 for time formatting and countdown rounding.
 - 6 for timeline construction and interval lookup.
-- 7 for the engine: counting, pause, resume, skip, stop, finish and 3-2-1 cues.
+- 8 for the engine: counting, pause, resume, skip, stop, finish, 3-2-1 cues and skipped-time totals.
 - 1 Robolectric smoke test that creates the Activity and composes the UI on the JVM.
 
-The instrumented tests cover:
+The four instrumented tests cover:
 
 1. The setup screen appears, a workout starts and resets.
 2. A new program is created from the dialog.
 3. A 5-second program runs through the complete session and reaches the completion screen.
+4. A timing card starts collapsed, expands and collapses again.
 
 ## Manual verification on the emulator
 
-Flow executed on the debug APK:
+Flow executed on the debug APK during the 2.3.0 cycle:
 
 1. Cold start with the default program (5 s prepare, 30 s work, 10 s rest, 8 rounds, 60 s cool down; total 06:15).
 2. Workout start and persistent notification:
    - Title: `Work · Round 1/8`.
-   - Text: `00:20 · 06:00 left`.
+   - Text: `00:20 · 06:00 total`.
    - Actions: `Pause`, `Skip`, `Stop`.
 3. Pause:
    - The UI shows `Paused`, the time freezes and the button changes to `Resume`.
@@ -65,10 +66,11 @@ Flow executed on the debug APK:
 6. Stop:
    - The confirmation dialog opens; confirming returns to setup.
    - The foreground service stops and the notification is removed.
-7. Real screenshots:
-   - `docs/setup.png`: compact program header, workout settings section and fixed start button.
+7. Real screenshots (2.3.0 build):
+   - `docs/setup.png`: compact header, collapsed timing sections, total session and fixed start button.
    - `docs/timer.png`: work interval.
-   - `docs/timer-paused.png`: paused work interval with the active notification.
+   - `docs/timer-paused.png`: paused work interval with dimmed countdown and PAUSED chip.
+   - `docs/settings.png`: sound/vibration switches and cue test button.
 
 ## Emulator environment notes
 

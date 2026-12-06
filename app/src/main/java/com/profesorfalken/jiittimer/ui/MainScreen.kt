@@ -3,13 +3,16 @@ package com.profesorfalken.jiittimer.ui
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,12 +24,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +44,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
@@ -51,6 +57,7 @@ import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,7 +73,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -77,7 +86,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,11 +96,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -97,8 +115,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import com.profesorfalken.jiittimer.R
 import com.profesorfalken.jiittimer.model.TimeFormat
 import com.profesorfalken.jiittimer.model.UserSettings
@@ -112,13 +132,41 @@ fun JiitTimerAppScreen(viewModel: MainViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val setupStateHolder = rememberSaveableStateHolder()
+    val scope = rememberCoroutineScope()
+    val notificationSettingsIntent = remember(context) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        } else {
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                "package:${context.packageName}".toUri(),
+            )
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     var showRenameDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
 
-    val startWorkout = rememberStartWorkoutAction { viewModel.startWorkout() }
+    val startWorkout = rememberStartWorkoutAction(
+        onStart = viewModel::startWorkout,
+        onPermissionDenied = {
+            scope.launch {
+                val result = snackbarHostState.showSnackbar(
+                    message = context.getString(R.string.notifications_disabled),
+                    actionLabel = context.getString(R.string.open_settings),
+                    duration = SnackbarDuration.Long,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    runCatching { context.startActivity(notificationSettingsIntent) }
+                }
+            }
+        },
+    )
 
     KeepScreenOn(state.timer.status == TimerStatus.Running)
 
@@ -142,16 +190,18 @@ fun JiitTimerAppScreen(viewModel: MainViewModel = viewModel()) {
         ) {
             when {
                 state.isLoading -> LoadingScreen()
-                state.timer.status == TimerStatus.Idle -> SetupScreen(
-                    state = state,
-                    onSelectProgram = viewModel::selectProgram,
-                    onAdjust = viewModel::adjust,
-                    onAddProgram = { showAddDialog = true },
-                    onRenameProgram = { showRenameDialog = true },
-                    onDeleteProgram = { showDeleteDialog = true },
-                    onSettings = { showSettingsDialog = true },
-                    onStart = startWorkout,
-                )
+                state.timer.status == TimerStatus.Idle -> setupStateHolder.SaveableStateProvider("setup") {
+                    SetupScreen(
+                        state = state,
+                        onSelectProgram = viewModel::selectProgram,
+                        onAdjust = viewModel::adjust,
+                        onAddProgram = { showAddDialog = true },
+                        onRenameProgram = { showRenameDialog = true },
+                        onDeleteProgram = { showDeleteDialog = true },
+                        onSettings = { showSettingsDialog = true },
+                        onStart = startWorkout,
+                    )
+                }
                 else -> TimerScreen(
                     state = state.timer,
                     program = state.selectedProgram,
@@ -234,7 +284,15 @@ private fun LoadingScreen() {
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        CircularProgressIndicator()
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.loading_programs),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -251,17 +309,11 @@ private fun SetupScreen(
 ) {
     val program = state.selectedProgram ?: return
 
-    var prepareExpanded by rememberSaveable(program.id) {
-        mutableStateOf(program.prepareSeconds > 0)
-    }
-    var workExpanded by rememberSaveable(program.id) { mutableStateOf(true) }
-    var restExpanded by rememberSaveable(program.id) {
-        mutableStateOf(program.restSeconds > 0)
-    }
-    var cyclesExpanded by rememberSaveable(program.id) { mutableStateOf(true) }
-    var cooldownExpanded by rememberSaveable(program.id) {
-        mutableStateOf(program.cooldownSeconds > 0)
-    }
+    var prepareExpanded by rememberSaveable(program.id) { mutableStateOf(false) }
+    var workExpanded by rememberSaveable(program.id) { mutableStateOf(false) }
+    var restExpanded by rememberSaveable(program.id) { mutableStateOf(false) }
+    var cyclesExpanded by rememberSaveable(program.id) { mutableStateOf(false) }
+    var cooldownExpanded by rememberSaveable(program.id) { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val wide = maxWidth >= 700.dp
@@ -282,7 +334,6 @@ private fun SetupScreen(
                     onRenameProgram = onRenameProgram,
                     onDeleteProgram = onDeleteProgram,
                     onSettings = onSettings,
-                    canDelete = state.programs.size > 1,
                 )
 
                 WorkoutSettingsHeader()
@@ -299,6 +350,7 @@ private fun SetupScreen(
                         maximum = WorkoutProgram.MAX_PREPARE,
                         accent = MaterialTheme.colorScheme.tertiary,
                         expanded = prepareExpanded,
+                        toggleTag = "toggle_prepare",
                         onToggle = { prepareExpanded = !prepareExpanded },
                         onDecrease = { onAdjust(ProgramField.Prepare, -1) },
                         onIncrease = { onAdjust(ProgramField.Prepare, 1) },
@@ -310,6 +362,7 @@ private fun SetupScreen(
                         maximum = WorkoutProgram.MAX_WORK,
                         accent = MaterialTheme.colorScheme.primary,
                         expanded = workExpanded,
+                        toggleTag = "toggle_work",
                         onToggle = { workExpanded = !workExpanded },
                         onDecrease = { onAdjust(ProgramField.Work, -1) },
                         onIncrease = { onAdjust(ProgramField.Work, 1) },
@@ -321,6 +374,7 @@ private fun SetupScreen(
                         maximum = WorkoutProgram.MAX_REST,
                         accent = MaterialTheme.colorScheme.secondary,
                         expanded = restExpanded,
+                        toggleTag = "toggle_rest",
                         onToggle = { restExpanded = !restExpanded },
                         onDecrease = { onAdjust(ProgramField.Rest, -1) },
                         onIncrease = { onAdjust(ProgramField.Rest, 1) },
@@ -336,6 +390,7 @@ private fun SetupScreen(
                     CycleStepperCard(
                         cycles = program.cycles,
                         expanded = cyclesExpanded,
+                        toggleTag = "toggle_cycles",
                         onToggle = { cyclesExpanded = !cyclesExpanded },
                         onDecrease = { onAdjust(ProgramField.Cycles, -1) },
                         onIncrease = { onAdjust(ProgramField.Cycles, 1) },
@@ -347,11 +402,11 @@ private fun SetupScreen(
                         maximum = WorkoutProgram.MAX_COOLDOWN,
                         accent = MaterialTheme.colorScheme.secondary,
                         expanded = cooldownExpanded,
+                        toggleTag = "toggle_cooldown",
                         onToggle = { cooldownExpanded = !cooldownExpanded },
                         onDecrease = { onAdjust(ProgramField.Cooldown, -1) },
                         onIncrease = { onAdjust(ProgramField.Cooldown, 1) },
                     )
-                    SummaryCard(program = program)
                 }
             }
 
@@ -381,24 +436,57 @@ private fun SetupScreen(
                 shadowElevation = 8.dp,
                 color = MaterialTheme.colorScheme.surface,
             ) {
-                Button(
-                    onClick = onStart,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                        .height(60.dp)
-                        .testTag("start_workout"),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.start_workout),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.total_session).uppercase(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = TimeFormat.clock(program.totalSeconds.toLong()),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            text = programSummary(program),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .padding(start = 12.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Button(
+                        onClick = onStart,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 60.dp)
+                            .testTag("start_workout"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.start_workout),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
                 }
             }
         }
@@ -414,9 +502,9 @@ private fun ProgramHeader(
     onRenameProgram: () -> Unit,
     onDeleteProgram: () -> Unit,
     onSettings: () -> Unit,
-    canDelete: Boolean,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var actionsExpanded by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
 
     Card(
@@ -431,7 +519,7 @@ private fun ProgramHeader(
             Text(
                 text = stringResource(R.string.active_program).uppercase(),
                 style = MaterialTheme.typography.labelLarge,
-                color = colors.onPrimary.copy(alpha = 0.82f),
+                color = colors.onPrimary,
             )
             Spacer(Modifier.height(2.dp))
 
@@ -439,7 +527,8 @@ private fun ProgramHeader(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { expanded = true }
+                        .heightIn(min = 48.dp)
+                        .clickable(onClickLabel = stringResource(R.string.choose_program)) { expanded = true }
                         .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -492,12 +581,13 @@ private fun ProgramHeader(
                 Text(
                     text = stringResource(R.string.manage_programs),
                     style = MaterialTheme.typography.labelLarge,
-                    color = colors.onPrimary.copy(alpha = 0.82f),
+                    color = colors.onPrimary,
                     modifier = Modifier.weight(1f),
                 )
                 HeaderActionButton(
                     icon = Icons.Filled.Settings,
                     contentDescription = stringResource(R.string.settings),
+                    modifier = Modifier.testTag("settings"),
                     onClick = onSettings,
                 )
                 HeaderActionButton(
@@ -506,17 +596,33 @@ private fun ProgramHeader(
                     modifier = Modifier.testTag("add_program"),
                     onClick = onAddProgram,
                 )
-                HeaderActionButton(
-                    icon = Icons.Filled.Edit,
-                    contentDescription = stringResource(R.string.rename_program),
-                    onClick = onRenameProgram,
-                )
-                HeaderActionButton(
-                    icon = Icons.Filled.Delete,
-                    contentDescription = stringResource(R.string.delete_program),
-                    enabled = canDelete,
-                    onClick = onDeleteProgram,
-                )
+                Box {
+                    HeaderActionButton(
+                        icon = Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.more_options),
+                        modifier = Modifier.testTag("program_menu"),
+                        onClick = { actionsExpanded = true },
+                    )
+                    DropdownMenu(
+                        expanded = actionsExpanded,
+                        onDismissRequest = { actionsExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.rename_program)) },
+                            onClick = {
+                                actionsExpanded = false
+                                onRenameProgram()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete_program)) },
+                            onClick = {
+                                actionsExpanded = false
+                                onDeleteProgram()
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -534,7 +640,7 @@ private fun HeaderActionButton(
     IconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.size(44.dp),
+        modifier = modifier.size(48.dp),
         colors = IconButtonDefaults.iconButtonColors(
             contentColor = colors.onPrimary,
             disabledContentColor = colors.onPrimary.copy(alpha = 0.32f),
@@ -593,6 +699,7 @@ private fun TimeStepperCard(
     maximum: Int,
     accent: Color,
     expanded: Boolean,
+    toggleTag: String,
     onToggle: () -> Unit,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
@@ -601,6 +708,7 @@ private fun TimeStepperCard(
         if (expanded) R.string.collapse_section else R.string.expand_section,
         label,
     )
+    val expandedState = stringResource(if (expanded) R.string.expanded else R.string.collapsed)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -617,7 +725,13 @@ private fun TimeStepperCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onToggle),
+                    .heightIn(min = 48.dp)
+                    .testTag(toggleTag)
+                    .clickable(
+                        onClickLabel = toggleDescription,
+                        onClick = onToggle,
+                    )
+                    .semantics { stateDescription = expandedState },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -628,7 +742,11 @@ private fun TimeStepperCard(
                 )
                 if (!expanded) {
                     Text(
-                        text = TimeFormat.clock(seconds.toLong()),
+                        text = if (seconds == 0) {
+                            stringResource(R.string.off)
+                        } else {
+                            TimeFormat.clock(seconds.toLong())
+                        },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
@@ -678,6 +796,7 @@ private fun TimeStepperCard(
 private fun CycleStepperCard(
     cycles: Int,
     expanded: Boolean,
+    toggleTag: String,
     onToggle: () -> Unit,
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
@@ -688,6 +807,7 @@ private fun CycleStepperCard(
         if (expanded) R.string.collapse_section else R.string.expand_section,
         label,
     )
+    val expandedState = stringResource(if (expanded) R.string.expanded else R.string.collapsed)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -706,7 +826,13 @@ private fun CycleStepperCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onToggle),
+                    .heightIn(min = 48.dp)
+                    .testTag(toggleTag)
+                    .clickable(
+                        onClickLabel = toggleDescription,
+                        onClick = onToggle,
+                    )
+                    .semantics { stateDescription = expandedState },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -793,40 +919,33 @@ private fun StepperButton(
 }
 
 @Composable
-private fun SummaryCard(program: WorkoutProgram) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        ),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.total_session).uppercase(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = TimeFormat.clock(program.totalSeconds.toLong()),
-                style = MaterialTheme.typography.displayMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(
-                    R.string.session_breakdown,
-                    program.cycles,
+private fun programSummary(program: WorkoutProgram): String {
+    val parts = buildList {
+        add(pluralStringResource(R.plurals.rounds_count, program.cycles, program.cycles))
+        add(
+            if (program.restSeconds > 0) {
+                stringResource(
+                    R.string.summary_work_rest,
                     program.workSeconds,
                     program.restSeconds,
-                    program.prepareSeconds,
-                    program.cooldownSeconds,
+                )
+            } else {
+                stringResource(R.string.summary_work_only, program.workSeconds)
+            },
+        )
+        if (program.prepareSeconds > 0) {
+            add(stringResource(R.string.summary_prepare, program.prepareSeconds))
+        }
+        if (program.cooldownSeconds > 0) {
+            add(
+                stringResource(
+                    R.string.summary_cooldown,
+                    TimeFormat.clock(program.cooldownSeconds.toLong()),
                 ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -840,6 +959,12 @@ private fun TimerScreen(
     onRepeat: () -> Unit,
 ) {
     var showStopConfirmation by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state.status) {
+        if (state.status != TimerStatus.Running && state.status != TimerStatus.Paused) {
+            showStopConfirmation = false
+        }
+    }
 
     if (state.status == TimerStatus.Finished) {
         FinishedScreen(
@@ -860,11 +985,17 @@ private fun TimerScreen(
     ) {
         val landscape = maxWidth > maxHeight && maxWidth >= 600.dp
         val compact = maxHeight < 520.dp
-        val timeSize = when {
-            landscape -> 64.sp
-            compact -> 60.sp
-            else -> 88.sp
+        val baseTimeSize = when {
+            landscape -> 64f
+            compact -> 60f
+            else -> 88f
         }
+        val fontScale = LocalDensity.current.fontScale
+        val availableWidth = (maxWidth.value - if (landscape) 0f else 40f).coerceAtLeast(240f)
+        // Keep the countdown inside the available width even with large system fonts.
+        val timeSize = minOf(baseTimeSize, availableWidth / 4.0f / fontScale)
+            .coerceAtLeast(36f)
+            .sp
 
         if (landscape) {
             Row(
@@ -878,7 +1009,9 @@ private fun TimerScreen(
                     state = state,
                     accent = accent,
                     timeSize = timeSize,
-                    modifier = Modifier.weight(1.1f),
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .verticalScroll(rememberScrollState()),
                 )
                 TimerControls(
                     state = state,
@@ -896,15 +1029,23 @@ private fun TimerScreen(
                     .fillMaxSize()
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
-                TimerDisplay(
-                    state = state,
-                    accent = accent,
-                    timeSize = timeSize,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(if (compact) 16.dp else 32.dp))
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    TimerDisplay(
+                        state = state,
+                        accent = accent,
+                        timeSize = timeSize,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(if (compact) 16.dp else 32.dp))
+                }
                 TimerControls(
                     state = state,
                     accent = accent,
@@ -929,6 +1070,9 @@ private fun TimerScreen(
                         showStopConfirmation = false
                         onStop()
                     },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
                     modifier = Modifier.testTag("confirm_stop"),
                 ) {
                     Text(stringResource(R.string.stop))
@@ -950,6 +1094,9 @@ private fun TimerDisplay(
     timeSize: androidx.compose.ui.unit.TextUnit,
     modifier: Modifier = Modifier,
 ) {
+    val paused = state.status == TimerStatus.Paused
+    val displayColor = if (paused) accent.copy(alpha = 0.45f) else accent
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -964,13 +1111,22 @@ private fun TimerDisplay(
         Spacer(Modifier.height(8.dp))
         Surface(
             shape = CircleShape,
-            color = accent.copy(alpha = 0.16f),
+            color = accent.copy(alpha = if (paused) 0.08f else 0.16f),
         ) {
             Text(
-                text = intervalLabel(state.interval?.type).uppercase(),
+                text = if (paused) {
+                    stringResource(
+                        R.string.paused_interval,
+                        intervalLabel(state.interval?.type),
+                    ).uppercase()
+                } else {
+                    intervalLabel(state.interval?.type).uppercase()
+                },
                 style = MaterialTheme.typography.labelLarge,
-                color = accent,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                color = if (paused) accent.copy(alpha = 0.65f) else accent,
+                modifier = Modifier
+                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -986,7 +1142,7 @@ private fun TimerDisplay(
                 lineHeight = timeSize * 1.05f,
             ),
             fontWeight = FontWeight.Bold,
-            color = accent,
+            color = displayColor,
             maxLines = 1,
             modifier = Modifier.semantics {
                 contentDescription = remainingDescription
@@ -1001,13 +1157,14 @@ private fun TimerDisplay(
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         Spacer(Modifier.height(12.dp))
         TimerProgressBar(
             progress = state.intervalProgress,
-            color = accent,
-            trackColor = accent.copy(alpha = 0.16f),
+            color = if (paused) accent.copy(alpha = 0.35f) else accent,
+            trackColor = accent.copy(alpha = if (paused) 0.08f else 0.16f),
         )
         Spacer(Modifier.height(14.dp))
         Row(
@@ -1024,9 +1181,11 @@ private fun TimerDisplay(
             )
             Text(
                 text = when {
-                    state.status == TimerStatus.Paused -> stringResource(R.string.paused)
-                    state.currentCycle != null -> stringResource(R.string.work_in_progress)
-                    else -> stringResource(R.string.timer_running)
+                    paused -> stringResource(R.string.paused)
+                    state.interval?.type == IntervalType.Rest -> stringResource(R.string.rest_interval)
+                    state.interval?.type == IntervalType.Cooldown -> stringResource(R.string.cooldown_interval)
+                    state.interval?.type == IntervalType.Prepare -> stringResource(R.string.prepare_interval_status)
+                    else -> stringResource(R.string.work_in_progress)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -1055,7 +1214,13 @@ private fun TimerProgressBar(
             .fillMaxWidth()
             .height(10.dp)
             .clip(CircleShape)
-            .background(trackColor),
+            .background(trackColor)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    progress.coerceIn(0f, 1f),
+                    0f..1f,
+                )
+            },
     ) {
         Box(
             modifier = Modifier
@@ -1087,7 +1252,7 @@ private fun TimerControls(
             onClick = { if (paused) onResume() else onPause() },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .heightIn(min = 64.dp)
                 .testTag("pause_resume"),
         ) {
             Icon(
@@ -1106,7 +1271,7 @@ private fun TimerControls(
                 onClick = onSkip,
                 modifier = Modifier
                     .weight(1f)
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("skip"),
             ) {
                 Icon(
@@ -1120,8 +1285,15 @@ private fun TimerControls(
                 onClick = onStop,
                 modifier = Modifier
                     .weight(1f)
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("stop_workout"),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.65f),
+                ),
             ) {
                 Icon(
                     imageVector = Icons.Filled.Stop,
@@ -1153,6 +1325,7 @@ private fun FinishedScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp)
             .testTag("finished_screen"),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1179,7 +1352,7 @@ private fun FinishedScreen(
         )
         Spacer(Modifier.height(20.dp))
         Text(
-            text = TimeFormat.clock(state.totalDurationMs / 1000L),
+            text = TimeFormat.clock(state.completedDurationMs / 1000L),
             style = MaterialTheme.typography.displayLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -1194,7 +1367,7 @@ private fun FinishedScreen(
             onClick = onDone,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp),
+                .heightIn(min = 60.dp),
         ) {
             Text(
                 text = stringResource(R.string.done),
@@ -1206,7 +1379,7 @@ private fun FinishedScreen(
             onClick = onRepeat,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .heightIn(min = 56.dp),
         ) {
             Icon(imageVector = Icons.Filled.Repeat, contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -1234,9 +1407,28 @@ private fun SettingsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(8.dp))
+                SettingRow(
+                    icon = Icons.AutoMirrored.Filled.VolumeUp,
+                    title = stringResource(R.string.sound),
+                    checked = settings.soundEnabled,
+                    onCheckedChange = onSoundChange,
+                    modifier = Modifier.testTag("sound_switch"),
+                )
+                HorizontalDivider()
+                SettingRow(
+                    icon = Icons.Filled.Vibration,
+                    title = stringResource(R.string.vibration),
+                    checked = settings.vibrationEnabled,
+                    onCheckedChange = onVibrationChange,
+                    modifier = Modifier.testTag("vibration_switch"),
+                )
+                Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = onPreviewCue,
-                    modifier = Modifier.fillMaxWidth(),
+                    enabled = settings.soundEnabled || settings.vibrationEnabled,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("preview_cue"),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
@@ -1246,20 +1438,13 @@ private fun SettingsDialog(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.test_cue))
                 }
-                Spacer(Modifier.height(4.dp))
-                SettingRow(
-                    icon = Icons.AutoMirrored.Filled.VolumeUp,
-                    title = stringResource(R.string.sound),
-                    checked = settings.soundEnabled,
-                    onCheckedChange = onSoundChange,
-                )
-                HorizontalDivider()
-                SettingRow(
-                    icon = Icons.Filled.Vibration,
-                    title = stringResource(R.string.vibration),
-                    checked = settings.vibrationEnabled,
-                    onCheckedChange = onVibrationChange,
-                )
+                if (!settings.soundEnabled && !settings.vibrationEnabled) {
+                    Text(
+                        text = stringResource(R.string.test_cue_disabled),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         confirmButton = {
@@ -1276,10 +1461,18 @@ private fun SettingRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .semantics(mergeDescendants = true) {}
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1290,7 +1483,7 @@ private fun SettingRow(
             style = MaterialTheme.typography.bodyLarge,
             modifier = Modifier.weight(1f),
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -1358,33 +1551,37 @@ private fun ProgramNameDialog(
 }
 
 @Composable
-private fun rememberStartWorkoutAction(onStart: () -> Unit): () -> Unit {
+private fun rememberStartWorkoutAction(
+    onStart: () -> Unit,
+    onPermissionDenied: () -> Unit,
+): () -> Unit {
     val context = LocalContext.current
-    var pendingStart by rememberSaveable { mutableStateOf(false) }
     var permissionAsked by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) {
-        if (pendingStart) {
-            pendingStart = false
-            onStart()
-        }
+    ) { granted ->
+        if (!granted) onPermissionDenied()
     }
 
     return {
+        // Start immediately; the notification permission dialog must not delay
+        // the beginning of a workout.
+        onStart()
+
         val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS,
             ) != PackageManager.PERMISSION_GRANTED
 
-        if (needsPermission && !permissionAsked) {
-            permissionAsked = true
-            pendingStart = true
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            onStart()
+        if (needsPermission) {
+            if (!permissionAsked) {
+                permissionAsked = true
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                onPermissionDenied()
+            }
         }
     }
 }

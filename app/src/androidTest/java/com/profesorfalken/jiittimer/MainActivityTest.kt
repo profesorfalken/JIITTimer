@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -81,6 +82,20 @@ class MainActivityTest {
         composeRule.onNodeWithText(name).assertIsDisplayed()
         composeRule.onNodeWithTag("start_workout").performClick()
         waitForTag("finished_screen", timeoutMillis = 30_000)
+    }
+
+    @Test
+    fun timingCardStartsCollapsedAndCanBeExpanded() {
+        waitForTag("start_workout")
+
+        composeRule.onNodeWithTag("toggle_work").assertExists()
+        composeRule.onNodeWithContentDescription("Increase Work").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("toggle_work").performClick()
+        composeRule.onNodeWithContentDescription("Increase Work").assertExists()
+
+        composeRule.onNodeWithTag("toggle_work").performClick()
+        composeRule.onNodeWithContentDescription("Increase Work").assertDoesNotExist()
     }
 
     @Test

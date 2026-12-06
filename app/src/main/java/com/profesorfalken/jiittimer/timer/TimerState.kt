@@ -20,6 +20,7 @@ data class TimerState(
     val intervalDurationMs: Long = 0L,
     val totalRemainingMs: Long = 0L,
     val totalDurationMs: Long = 0L,
+    val completedDurationMs: Long = 0L,
     val elapsedMs: Long = 0L,
 ) {
     val isActive: Boolean

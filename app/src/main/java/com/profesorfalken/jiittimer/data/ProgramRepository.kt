@@ -1,9 +1,12 @@
 package com.profesorfalken.jiittimer.data
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.profesorfalken.jiittimer.model.UserSettings
@@ -16,9 +19,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import java.util.UUID
 
-val Context.programsDataStore: DataStore<Preferences> by preferencesDataStore(name = "jiit_programs")
+val Context.programsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "jiit_programs",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 data class ProgramsState(
     val loaded: Boolean = false,
@@ -48,18 +55,28 @@ class ProgramRepository(
     private val _state = MutableStateFlow(ProgramsState())
     val state: StateFlow<ProgramsState> = _state.asStateFlow()
 
+    @Volatile
+    private var clearLegacyAfterWrite = false
+
     init {
         scope.launch { writeLoop() }
         scope.launch { load() }
     }
 
     private suspend fun load() {
-        val decoded = runCatching {
-            val preferences = dataStore.data.first()
-            ProgramsCodec.decode(preferences[programsKey])
-        }.getOrNull()
+        val preferences = runCatching { dataStore.data.first() }
+            .onFailure { Log.e(TAG, "Could not read the program store", it) }
+            .getOrNull()
+        val storedJson = preferences?.get(programsKey)
+        val decoded = ProgramsCodec.decode(storedJson)
+        val hasStoredJson = !storedJson.isNullOrBlank()
+        if (hasStoredJson && decoded == null) {
+            Log.e(TAG, "Stored programs are invalid; keeping them untouched until the user edits")
+        }
 
-        val legacy = if (decoded == null) {
+        // Legacy data is only imported when the store has never had JSON.
+        // A previous migration must not resurface after a later read failure.
+        val legacy = if (decoded == null && !hasStoredJson && preferences != null) {
             val raw = runCatching {
                 context.getSharedPreferences(LegacyWorkoutParser.PREFERENCES_NAME, Context.MODE_PRIVATE)
                     .getString(LegacyWorkoutParser.WORKOUTS_DATA_KEY, null)
@@ -69,9 +86,10 @@ class ProgramRepository(
             emptyList()
         }
 
+        val importedLegacy = decoded == null && legacy.isNotEmpty()
         val source = when {
             decoded != null -> decoded.programs
-            legacy.isNotEmpty() -> legacy
+            importedLegacy -> legacy
             else -> listOf(WorkoutProgram.default())
         }
         val programs = ensureUniqueNames(source)
@@ -86,20 +104,36 @@ class ProgramRepository(
             settings = decoded?.settings ?: UserSettings(),
         )
 
-        if (decoded == null) requestPersist()
+        // Only persist when the store was genuinely empty/first-run. Never
+        // overwrite a corrupt file or a transient read failure with defaults.
+        if (decoded == null && !hasStoredJson && preferences != null) {
+            clearLegacyAfterWrite = importedLegacy
+            requestPersist()
+        }
     }
 
     private suspend fun writeLoop() {
         for (unused in writeRequests) {
             val snapshot = _state.value
             if (!snapshot.loaded) continue
-            runCatching {
+            val written = runCatching {
                 dataStore.edit { preferences ->
                     preferences[programsKey] = ProgramsCodec.encode(
                         programs = snapshot.programs,
                         selectedProgramId = snapshot.selectedProgramId,
                         settings = snapshot.settings,
                     )
+                }
+            }.onFailure { Log.e(TAG, "Could not persist programs", it) }
+                .isSuccess
+
+            if (written && clearLegacyAfterWrite) {
+                runCatching {
+                    context.getSharedPreferences(LegacyWorkoutParser.PREFERENCES_NAME, Context.MODE_PRIVATE)
+                        .edit()
+                        .remove(LegacyWorkoutParser.WORKOUTS_DATA_KEY)
+                        .apply()
+                    clearLegacyAfterWrite = false
                 }
             }
         }
@@ -181,15 +215,15 @@ class ProgramRepository(
             .ifBlank { WorkoutProgram.DEFAULT_NAME }
         val used = programs
             .filterNot { it.id == excludingId }
-            .map { it.name.lowercase() }
+            .map { it.name.lowercase(Locale.ROOT) }
             .toSet()
-        if (base.lowercase() !in used) return base
+        if (base.lowercase(Locale.ROOT) !in used) return base
 
         var suffix = 2
         while (true) {
             val suffixText = " ($suffix)"
             val candidate = base.take(WorkoutProgram.MAX_NAME_LENGTH - suffixText.length) + suffixText
-            if (candidate.lowercase() !in used) return candidate
+            if (candidate.lowercase(Locale.ROOT) !in used) return candidate
             suffix++
         }
     }
@@ -200,5 +234,9 @@ class ProgramRepository(
             result += program.copy(name = uniqueName(program.name, result))
         }
         return result
+    }
+
+    private companion object {
+        const val TAG = "ProgramRepository"
     }
 }

@@ -4,6 +4,7 @@ import com.profesorfalken.jiittimer.model.WorkoutProgram
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
+import java.util.Locale
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -63,7 +64,7 @@ object LegacyWorkoutParser {
         return programs.map { program ->
             var candidate = program.name
             var suffix = 2
-            while (!used.add(candidate.lowercase())) {
+            while (!used.add(candidate.lowercase(Locale.ROOT))) {
                 candidate = "${program.name.take(WorkoutProgram.MAX_NAME_LENGTH - 4)} ($suffix)"
                 suffix++
             }

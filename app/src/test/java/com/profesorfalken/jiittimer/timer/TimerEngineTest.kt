@@ -170,6 +170,22 @@ class TimerEngineTest {
     }
 
     @Test
+    fun `completed duration excludes skipped intervals`() = runTest {
+        val engine = engine()
+        engine.start(program(work = 10, rest = 10, cycles = 2))
+
+        advanceTimeBy(2_000)
+        runCurrent()
+        engine.skip() // skip the remaining 8 s of work
+        engine.skip() // skip the 10 s rest
+        engine.skip() // skip the 10 s work
+
+        assertThat(engine.state.value.status).isEqualTo(TimerStatus.Finished)
+        assertThat(engine.state.value.completedDurationMs).isEqualTo(2_000L)
+        assertThat(engine.state.value.totalDurationMs).isEqualTo(30_000L)
+    }
+
+    @Test
     fun `emits interval, countdown and finish cues`() = runTest {
         val cues = RecordingCuePlayer()
         val engine = engine(cues)
