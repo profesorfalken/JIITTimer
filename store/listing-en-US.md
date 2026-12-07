@@ -6,6 +6,8 @@
 JIIT Timer
 ```
 
+Character count: 10.
+
 ## Short description (max 80 characters)
 
 ```text
@@ -54,6 +56,14 @@ JIIT Timer is an interval timer, not a medical device. Listen to your body and t
 ```
 
 Character count: 1,508.
+
+## What's new (max 500 characters)
+
+```text
+2.3.0: collapsible timing cards, a clearer paused screen, large-font support, more reliable vibration (including Xiaomi/HyperOS), softer countdown cues and stability fixes.
+```
+
+Character count: 172.
 
 ## Category
 

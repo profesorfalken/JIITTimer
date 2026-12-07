@@ -2,6 +2,8 @@
 
 This guide covers the steps to publish this app on Google Play. Requirements change; the official links at the end are the source of truth.
 
+First time publishing? Create the developer account first: [DEVELOPER-SIGNUP.md](DEVELOPER-SIGNUP.md).
+
 Current app state:
 
 | Item | Value |
@@ -13,6 +15,25 @@ Current app state:
 | Format | Android App Bundle (`.aab`) |
 | Ads / in-app purchases | None |
 | Network / accounts / analytics | None |
+
+## Store listing copy
+
+The Play Console listing is separate from the in-app interface.
+
+| Language | File |
+|---|---|
+| English (default) | `store/listing-en-US.md` |
+| Spanish (Spain) | `store/listing-es-ES.md` |
+| Portuguese (Brazil) | `store/listing-pt-BR.md` |
+| French (France) | `store/listing-fr-FR.md` |
+| German (Germany) | `store/listing-de-DE.md` |
+| Italian (Italy) | `store/listing-it-IT.md` |
+| Japanese (Japan) | `store/listing-ja-JP.md` |
+| Korean (South Korea) | `store/listing-ko-KR.md` |
+| Chinese (Simplified) | `store/listing-zh-CN.md` |
+| Russian (Russia) | `store/listing-ru-RU.md` |
+
+All files have title, short description, full description and 2.3.0 release notes within Play's character limits. The app UI is currently available in English and Spanish; the other listings can be added now, but the in-app language will remain English unless the app is localized later.
 
 ## 1. Before you start
 

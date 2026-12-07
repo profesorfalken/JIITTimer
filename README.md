@@ -82,7 +82,7 @@ app/build/outputs/bundle/release/app-release.aab
 
 `keystore.properties` and keystores are ignored by Git. Never commit them.
 
-See [docs/PUBLISHING.md](docs/PUBLISHING.md) for the complete Google Play publishing steps.
+See [docs/DEVELOPER-SIGNUP.md](docs/DEVELOPER-SIGNUP.md) to create the Play developer account, and [docs/PUBLISHING.md](docs/PUBLISHING.md) for the complete Google Play publishing steps.
 
 ## Tests
 
