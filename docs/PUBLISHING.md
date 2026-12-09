@@ -43,7 +43,7 @@ All files have title, short description, full description and 2.3.0 release note
 | AAB | Ready: `2.3.0` (`versionCode` 5) |
 | Store listing | 10 languages ready in `store/` |
 | Icon, feature graphic, screenshots | Ready |
-| Privacy policy URL | **Action needed:** GitHub Pages is not enabled for this repository; the planned URL currently returns 404 |
+| Privacy policy URL | Ready: `https://profesorfalken.github.io/JIITTimer/privacy-policy.html` (served by the Astro site) |
 | Foreground-service demo video | **Pending** |
 | Closed testing with 12 testers / 14 days | **Pending** — required for this new personal account |
 | Production access | **Pending** |
@@ -114,22 +114,15 @@ In **Policy and programs > App content**, complete every section:
 
 ### Privacy policy
 
-Host the page in `docs/privacy-policy.html` and enter its public URL. GitHub Pages is not enabled for this repository yet, so the planned URL currently returns 404.
-
-Enable it once:
-
-1. Open the repository on GitHub: **Settings > Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Select branch **master** and folder **/docs**, then save.
-4. Wait for the deployment to finish and verify that this URL returns the policy, without login:
+The policy is published by the Astro site repository, not by this repository's GitHub Pages:
 
 ```text
 https://profesorfalken.github.io/JIITTimer/privacy-policy.html
 ```
 
-If the project Pages URL cannot be used because of the existing personal site, host the same HTML on any public HTTPS URL and use that URL instead.
+It is served from `public/JIITTimer/privacy-policy.html` in `profesorfalken.github.io`; Astro copies `public/` into the deployed site. The same HTML also lives in `docs/privacy-policy.html` here for version control. If the policy changes, update both copies and let the Astro workflow deploy.
 
-Update the contact details in that page if needed.
+Open the URL in a private window before submitting it to Play Console. It must load without login.
 
 ### App access
 
