@@ -18,6 +18,7 @@
 | `listing-ko-KR.md` | Store listing copy — 한국어 (대한민국) | Title, short/full description and release notes |
 | `listing-zh-CN.md` | Store listing copy — 简体中文（中国） | Title, short/full description and release notes |
 | `listing-ru-RU.md` | Store listing copy — Русский (Россия) | Title, short/full description and release notes |
+| `PLAY-CONSOLE-READY.md` | Complete Play Console submission pack (Spanish) | Identity, assets, copy/paste fields, App content answers, FGS video script and testing checklist |
 
 The icon and feature graphic are generated from the SVG sources with:
 

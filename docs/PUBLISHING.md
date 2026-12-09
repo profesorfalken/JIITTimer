@@ -35,6 +35,8 @@ The Play Console listing is separate from the in-app interface.
 
 All files have title, short description, full description and 2.3.0 release notes within Play's character limits. The app UI is currently available in English and Spanish; the other listings can be added now, but the in-app language will remain English unless the app is localized later.
 
+A single copy/paste submission pack with assets, App content answers, FGS demo script and the testing checklist is in [store/PLAY-CONSOLE-READY.md](../store/PLAY-CONSOLE-READY.md).
+
 ## Current readiness
 
 | Item | Status |
