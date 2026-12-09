@@ -35,6 +35,19 @@ The Play Console listing is separate from the in-app interface.
 
 All files have title, short description, full description and 2.3.0 release notes within Play's character limits. The app UI is currently available in English and Spanish; the other listings can be added now, but the in-app language will remain English unless the app is localized later.
 
+## Current readiness
+
+| Item | Status |
+|---|---|
+| Developer account | Personal account created |
+| AAB | Ready: `2.3.0` (`versionCode` 5) |
+| Store listing | 10 languages ready in `store/` |
+| Icon, feature graphic, screenshots | Ready |
+| Privacy policy URL | **Action needed:** GitHub Pages is not enabled for this repository; the planned URL currently returns 404 |
+| Foreground-service demo video | **Pending** |
+| Closed testing with 12 testers / 14 days | **Pending** — required for this new personal account |
+| Production access | **Pending** |
+
 ## 1. Before you start
 
 You need:
@@ -101,11 +114,20 @@ In **Policy and programs > App content**, complete every section:
 
 ### Privacy policy
 
-Host the page in `docs/privacy-policy.html` and enter its public URL. With GitHub Pages enabled from the `docs/` folder of the `master` branch, the URL will be:
+Host the page in `docs/privacy-policy.html` and enter its public URL. GitHub Pages is not enabled for this repository yet, so the planned URL currently returns 404.
+
+Enable it once:
+
+1. Open the repository on GitHub: **Settings > Pages**.
+2. Under **Build and deployment**, choose **Deploy from a branch**.
+3. Select branch **master** and folder **/docs**, then save.
+4. Wait for the deployment to finish and verify that this URL returns the policy, without login:
 
 ```text
 https://profesorfalken.github.io/JIITTimer/privacy-policy.html
 ```
+
+If the project Pages URL cannot be used because of the existing personal site, host the same HTML on any public HTTPS URL and use that URL instead.
 
 Update the contact details in that page if needed.
 
