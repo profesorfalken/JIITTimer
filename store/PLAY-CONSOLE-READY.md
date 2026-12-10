@@ -4,7 +4,18 @@ Versión: **2.3.0** (`versionCode` 5)
 Paquete: `com.profesorfalken.jiittimer`
 Fecha de comprobación: 9 de diciembre de 2026.
 
-Este documento reúne lo que hay que pegar o subir en cada pantalla de Play Console. Los textos localizados completos están en `store/listing-<idioma>.md`.
+Este documento reúne lo que hay que pegar o subir en cada pantalla de Play Console. Los textos localizados completos están en `store/listing-<idioma>.md`, pero **para copiar y pegar usa los archivos de texto plano de `store/play-text/<idioma>/`**. Así se conservan los saltos de línea y las viñetas; copiar el Markdown renderizado los aplana.
+
+## 0. Copiar y pegar sin perder formato
+
+Para cada idioma:
+
+- `store/play-text/<idioma>/app-name.txt`
+- `store/play-text/<idioma>/short-description.txt`
+- `store/play-text/<idioma>/full-description.txt`
+- `store/play-text/<idioma>/whats-new.txt`
+
+Abre el `.txt` en un editor, selecciona todo y pégalo en el campo correspondiente. No copies encabezados `##`, bloques de código ni líneas `Character count`. Instrucciones completas: `store/play-text/README.md`.
 
 ## 1. Identidad de la app
 
@@ -222,7 +233,7 @@ Gracias.
 
 - AAB: `app/build/outputs/bundle/release/app-release.aab`.
 - Nombre de release: `2.3.0`.
-- Notas de versión: las de `store/listing-<idioma>.md`.
+- Notas de versión: `store/play-text/<idioma>/whats-new.txt`.
 - Países: todos o los que quieras.
 - Primer despliegue: 20 %; súbelo si no hay fallos.
 - Play App Signing: actívalo en la primera subida.

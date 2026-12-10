@@ -19,6 +19,7 @@
 | `listing-zh-CN.md` | Store listing copy — 简体中文（中国） | Title, short/full description and release notes |
 | `listing-ru-RU.md` | Store listing copy — Русский (Россия) | Title, short/full description and release notes |
 | `PLAY-CONSOLE-READY.md` | Complete Play Console submission pack (Spanish) | Identity, assets, copy/paste fields, App content answers, FGS video script and testing checklist |
+| `play-text/` | Plain-text copy for Play Console | `app-name.txt`, `short-description.txt`, `full-description.txt` and `whats-new.txt` for 10 languages |
 
 The icon and feature graphic are generated from the SVG sources with:
 
@@ -30,3 +31,5 @@ rsvg-convert -w 1024 -h 500 store/feature-graphic.svg -o store/feature-graphic-1
 The screenshots are copied from `docs/`, show only the app interface, and are exported as 24-bit RGB PNGs without transparency, as required by Google Play.
 
 The store listing languages are independent from the in-app interface. The app UI is currently available in English and Spanish; all listing files are ready to paste into the corresponding Play Console translation. Screenshots can be reused across languages until localized captures are available.
+
+For Play Console, paste from `store/play-text/<language>/` rather than from rendered Markdown; the plain-text files keep paragraphs and bullet lines.

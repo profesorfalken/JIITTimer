@@ -1,0 +1,1 @@
+2.3.0: schede dei tempi comprimibili, stato di pausa più chiaro, supporto per caratteri grandi, vibrazione più affidabile (anche su Xiaomi/HyperOS), segnali di conto alla rovescia più delicati e correzioni di stabilità.

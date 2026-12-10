@@ -1,0 +1,1 @@
+Temporizador HIIT sin conexión con programas y control en segundo plano.

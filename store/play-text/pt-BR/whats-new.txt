@@ -1,0 +1,1 @@
+2.3.0: cartões de tempo recolhíveis, pausa mais clara, suporte a fontes grandes, vibração mais confiável (incluindo Xiaomi/HyperOS), avisos de contagem regressiva mais suaves e correções de estabilidade.

@@ -1,0 +1,1 @@
+2.3.0: einklappbare Timing-Karten, klarere Pausenanzeige, Unterstützung großer Schrift, zuverlässigere Vibration (auch unter Xiaomi/HyperOS), sanftere Countdown-Signale und Stabilitätskorrekturen.
