@@ -33,3 +33,16 @@ The screenshots are copied from `docs/`, show only the app interface, and are ex
 The store listing languages are independent from the in-app interface. The app UI is currently available in English and Spanish; all listing files are ready to paste into the corresponding Play Console translation. Screenshots can be reused across languages until localized captures are available.
 
 For Play Console, paste from `store/play-text/<language>/` rather than from rendered Markdown; the plain-text files keep paragraphs and bullet lines.
+
+## Public assets vs. private material
+
+This repository is public, so the store assets above are kept here on purpose: they contain no secrets, they are the same files that are uploaded to Play Console, and anyone can audit or reproduce the listing. The privacy policy in `docs/privacy-policy.html` is public for the same reason; its contact email is the intended public support address.
+
+The following must **never** be committed (all are covered by `.gitignore`):
+
+- Upload keystore (`*.jks`, `*.keystore`) and `keystore.properties` with real passwords. Only the `keystore.properties.example` template, which contains placeholders, belongs in the repo.
+- Built binaries (`*.aab`, `*.apk`): build them locally with `./gradlew bundleRelease`.
+- Google Play tester email addresses and opt-in lists.
+- The unlisted YouTube demonstration video link for the foreground-service declaration. Keep it in Play Console only.
+
+If a file is needed to build, describe or publish the app and contains no secret, it belongs in this repo. If it authenticates you, identifies testers, or signs the release, it stays outside it.
